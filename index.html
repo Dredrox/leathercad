@@ -2,214 +2,148 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#252525">
-  <title>LeatherCAD</title>
-  <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      background: #202020;
-      color: #eee;
-      font-family: Arial, sans-serif;
-    }
-    header {
-      padding: 14px;
-      background: #292929;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    header h2 { margin: 0; font-size: 20px; }
-    .tools {
-      display: flex;
-      gap: 7px;
-      padding: 10px;
-      overflow-x: auto;
-      background: #303030;
-    }
-    button {
-      background: #444;
-      color: white;
-      border: 1px solid #666;
-      padding: 11px 15px;
-      border-radius: 6px;
-      font-size: 14px;
-      white-space: nowrap;
-    }
-    button.active { background: #a76b3e; }
-    main { padding: 12px; }
-    .workspace {
-      background: #eee;
-      border-radius: 8px;
-      overflow: hidden;
-      height: 55vh;
-      min-height: 300px;
-      touch-action: none;
-    }
-    canvas {
-      width: 100%;
-      height: 100%;
-      display: block;
-      touch-action: none;
-    }
-    .panel {
-      background: #303030;
-      border-radius: 8px;
-      padding: 14px;
-      margin-top: 12px;
-      display: flex;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-    label { font-size: 13px; color: #ccc; }
-    input {
-      display: block;
-      margin-top: 5px;
-      width: 105px;
-      padding: 10px;
-      border-radius: 5px;
-      border: 1px solid #666;
-      font-size: 16px;
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>LeatherCAD</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#202020;color:#eee;font-family:Arial}
+header{padding:14px;background:#292929;display:flex;justify-content:space-between}
+.tools{display:flex;gap:7px;padding:10px;background:#303030;overflow-x:auto}
+button{background:#444;color:white;border:1px solid #666;padding:12px;border-radius:6px;white-space:nowrap}
+button.active{background:#a76b3e}
+main{padding:10px}
+.workspace{height:55vh;min-height:300px;background:#eee;border-radius:8px;overflow:hidden}
+canvas{width:100%;height:100%;display:block;touch-action:none}
+.panel{background:#303030;padding:12px;margin-top:12px;border-radius:8px;display:flex;gap:10px;flex-wrap:wrap}
+label{font-size:13px;color:#ccc}
+input{display:block;width:85px;padding:10px;margin-top:5px;font-size:16px}
+</style>
 </head>
 <body>
-  <header>
-    <h2>LeatherCAD</h2>
-    <span>Pattern Designer · mm</span>
-  </header>
+<header><b>LeatherCAD</b><span>Pattern Designer · mm</span></header>
+<div class="tools">
+<button class="active" data-tool="select">Select</button>
+<button data-tool="line">Line</button>
+<button data-tool="rect">Rectangle</button>
+<button data-tool="circle">Circle</button>
+<button id="delete">Delete</button>
+<button id="undo">Undo</button>
+<button id="clear">Clear</button>
+</div>
+<main>
+<div class="workspace"><canvas id="canvas"></canvas></div>
+<div class="panel">
+<label>Width (mm)<input id="width" type="number" value="100"></label>
+<label>Height (mm)<input id="height" type="number" value="65"></label>
+<label>Radius (mm)<input id="radius" type="number" value="5"></label>
+<button id="addRect">Add rectangle</button>
+</div>
+</main>
+<script>
+const canvas=document.getElementById("canvas");
+const ctx=canvas.getContext("2d");
+let objects=[],selected=-1,tool="select",start=null,dragging=false,dragOffset={x:0,y:0};
+const scale=2;
 
-  <div class="tools">
-    <button class="active" data-tool="select">Select</button>
-    <button data-tool="line">Line</button>
-    <button data-tool="rect">Rectangle</button>
-    <button data-tool="circle">Circle</button>
-    <button id="undo">Undo</button>
-    <button id="clear">Clear</button>
-  </div>
-
-  <main>
-    <div class="workspace">
-      <canvas id="canvas"></canvas>
-    </div>
-
-    <div class="panel">
-      <label>Width (mm)
-        <input id="width" type="number" value="100">
-      </label>
-      <label>Height (mm)
-        <input id="height" type="number" value="65">
-      </label>
-      <label>Corner radius (mm)
-        <input id="radius" type="number" value="5">
-      </label>
-      <button id="addRect">Add measured rectangle</button>
-    </div>
-  </main>
-
-  <script>
-    const canvas = document.getElementById("canvas");
-    const ctx = canvas.getContext("2d");
-    let objects = [];
-    let tool = "select";
-    let start = null;
-
-    function resize() {
-      const r = canvas.getBoundingClientRect();
-      canvas.width = r.width * devicePixelRatio;
-      canvas.height = r.height * devicePixelRatio;
-      ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
-      draw();
-    }
-
-    function draw() {
-      const w = canvas.clientWidth;
-      const h = canvas.clientHeight;
-      ctx.clearRect(0, 0, w, h);
-      ctx.fillStyle = "#eeeeee";
-      ctx.fillRect(0, 0, w, h);
-
-      ctx.strokeStyle = "#d5d5d5";
-      ctx.lineWidth = 1;
-      for(let x=0; x<w; x+=20) {
-        ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,h); ctx.stroke();
-      }
-      for(let y=0; y<h; y+=20) {
-        ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(w,y); ctx.stroke();
-      }
-
-      objects.forEach(o => {
-        ctx.strokeStyle = "#a76b3e";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        if(o.type === "rect") {
-          ctx.roundRect(o.x,o.y,o.w,o.h,o.r || 0);
-        } else if(o.type === "circle") {
-          ctx.arc(o.x,o.y,o.r,0,Math.PI*2);
-        } else {
-          ctx.moveTo(o.x,o.y);
-          ctx.lineTo(o.x2,o.y2);
-        }
-        ctx.stroke();
-      });
-    }
-
-    document.querySelectorAll("[data-tool]").forEach(b => {
-      b.onclick = () => {
-        tool = b.dataset.tool;
-        document.querySelectorAll("[data-tool]").forEach(x => x.classList.remove("active"));
-        b.classList.add("active");
-      };
-    });
-
-    canvas.addEventListener("pointerdown", e => {
-      const r = canvas.getBoundingClientRect();
-      start = {x:e.clientX-r.left,y:e.clientY-r.top};
-      canvas.setPointerCapture(e.pointerId);
-    });
-
-    canvas.addEventListener("pointerup", e => {
-      if(!start) return;
-      const r = canvas.getBoundingClientRect();
-      const end = {x:e.clientX-r.left,y:e.clientY-r.top};
-      if(tool === "rect") {
-        objects.push({type:"rect",x:start.x,y:start.y,
-          w:end.x-start.x,h:end.y-start.y,r:5});
-      } else if(tool === "line") {
-        objects.push({type:"line",x:start.x,y:start.y,
-          x2:end.x,y2:end.y});
-      } else if(tool === "circle") {
-        objects.push({type:"circle",x:start.x,y:start.y,
-          r:Math.hypot(end.x-start.x,end.y-start.y)});
-      }
-      start = null;
-      draw();
-    });
-
-    document.getElementById("addRect").onclick = () => {
-      const scale = 2;
-      objects.push({
-        type:"rect", x:40, y:40,
-        w:Number(document.getElementById("width").value)*scale,
-        h:Number(document.getElementById("height").value)*scale,
-        r:Number(document.getElementById("radius").value)*scale
-      });
-      draw();
-    };
-
-    document.getElementById("undo").onclick = () => {
-      objects.pop(); draw();
-    };
-
-    document.getElementById("clear").onclick = () => {
-      objects=[]; draw();
-    };
-
-    window.addEventListener("resize", resize);
-    resize();
-  </script>
+function draw(){
+ const w=canvas.clientWidth,h=canvas.clientHeight;
+ ctx.clearRect(0,0,w,h);
+ ctx.fillStyle="#eee";ctx.fillRect(0,0,w,h);
+ ctx.strokeStyle="#ddd";ctx.lineWidth=1;
+ for(let x=0;x<w;x+=20){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke()}
+ for(let y=0;y<h;y+=20){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke()}
+ objects.forEach((o,i)=>{
+  ctx.beginPath();ctx.strokeStyle="#a76b3e";ctx.lineWidth=2;
+  if(o.type==="rect")ctx.roundRect(o.x,o.y,o.w,o.h,o.r);
+  if(o.type==="circle")ctx.arc(o.x,o.y,o.r,0,Math.PI*2);
+  if(o.type==="line"){ctx.moveTo(o.x,o.y);ctx.lineTo(o.x2,o.y2)}
+  ctx.stroke();
+  if(i===selected){
+   ctx.strokeStyle="#1479e8";ctx.lineWidth=2;ctx.setLineDash([5,4]);
+   if(o.type==="rect")ctx.strokeRect(o.x-5,o.y-5,o.w+10,o.h+10);
+   else if(o.type==="circle")ctx.strokeRect(o.x-o.r-5,o.y-o.r-5,o.r*2+10,o.r*2+10);
+   else {ctx.strokeRect(Math.min(o.x,o.x2)-5,Math.min(o.y,o.y2)-5,Math.abs(o.x2-o.x)+10,Math.abs(o.y2-o.y)+10)}
+   ctx.setLineDash([]);
+  }
+ });
+}
+function resize(){
+ const r=canvas.getBoundingClientRect();
+ canvas.width=r.width*devicePixelRatio;
+ canvas.height=r.height*devicePixelRatio;
+ ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
+ draw();
+}
+function point(e){
+ const r=canvas.getBoundingClientRect();
+ return{x:e.clientX-r.left,y:e.clientY-r.top};
+}
+function hit(p,o){
+ if(o.type==="rect")return p.x>=o.x-8&&p.x<=o.x+o.w+8&&p.y>=o.y-8&&p.y<=o.y+o.h+8;
+ if(o.type==="circle")return Math.hypot(p.x-o.x,p.y-o.y)<=o.r+8;
+ if(o.type==="line"){
+  const dx=o.x2-o.x,dy=o.y2-o.y;
+  const t=Math.max(0,Math.min(1,((p.x-o.x)*dx+(p.y-o.y)*dy)/(dx*dx+dy*dy||1)));
+  return Math.hypot(p.x-o.x-t*dx,p.y-o.y-t*dy)<10;
+ }
+ return false;
+}
+document.querySelectorAll("[data-tool]").forEach(b=>b.onclick=()=>{
+ tool=b.dataset.tool;
+ document.querySelectorAll("[data-tool]").forEach(x=>x.classList.remove("active"));
+ b.classList.add("active");
+});
+canvas.addEventListener("pointerdown",e=>{
+ const p=point(e);
+ if(tool==="select"){
+  selected=-1;
+  for(let i=objects.length-1;i>=0;i--){
+   if(hit(p,objects[i])){selected=i;break}
+  }
+  if(selected>=0){
+   const o=objects[selected];
+   dragOffset={x:p.x-o.x,y:p.y-o.y};
+   dragging=true;
+  }
+ }else{
+  start=p;
+ }
+ canvas.setPointerCapture(e.pointerId);
+ draw();
+});
+canvas.addEventListener("pointermove",e=>{
+ if(!dragging||selected<0)return;
+ const p=point(e),o=objects[selected];
+ const dx=p.x-dragOffset.x-o.x,dy=p.y-dragOffset.y-o.y;
+ o.x+=dx;o.y+=dy;
+ if(o.type==="line"){o.x2+=dx;o.y2+=dy}
+ draw();
+});
+canvas.addEventListener("pointerup",e=>{
+ const p=point(e);
+ if(dragging){dragging=false;return}
+ if(!start)return;
+ if(tool==="rect")objects.push({type:"rect",x:Math.min(start.x,p.x),y:Math.min(start.y,p.y),w:Math.abs(p.x-start.x),h:Math.abs(p.y-start.y),r:5});
+ if(tool==="line")objects.push({type:"line",x:start.x,y:start.y,x2:p.x,y2:p.y});
+ if(tool==="circle")objects.push({type:"circle",x:start.x,y:start.y,r:Math.hypot(p.x-start.x,p.y-start.y)});
+ selected=objects.length-1;start=null;draw();
+});
+document.getElementById("addRect").onclick=()=>{
+ objects.push({type:"rect",x:40,y:40,w:+width.value*scale,h:+height.value*scale,r:+radius.value*scale});
+ selected=objects.length-1;draw();
+};
+document.getElementById("delete").onclick=()=>{
+ if(selected>=0){objects.splice(selected,1);selected=-1;draw()}
+};
+document.getElementById("undo").onclick=()=>{
+ objects.pop();selected=-1;draw();
+};
+document.getElementById("clear").onclick=()=>{
+ objects=[];selected=-1;draw();
+};
+window.addEventListener("resize",resize);
+resize();
+</script>
 </body>
 </html>
-
