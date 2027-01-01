@@ -187,7 +187,7 @@ function selectTool(t){tool=t;document.querySelectorAll('[data-tool]').forEach(b
 document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>selectTool(b.dataset.tool));
 function hit(p,o){let b=bounds(o),pad=4;return p.x>=b.x-pad&&p.x<=b.x+b.w+pad&&p.y>=b.y-pad&&p.y<=b.y+b.h+pad}
 function handleHit(p,o){if(o.kind!=='rect')return null;let b=bounds(o);let h=[[b.x,b.y,'nw'],[b.x+b.w,b.y,'ne'],[b.x+b.w,b.y+b.h,'se'],[b.x,b.y+b.h,'sw']];for(let [x,y,n] of h)if(Math.hypot(p.x-x,p.y-y)<5)return n;return null}
-</script>
+
 
 function pointerDown(e){
  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
