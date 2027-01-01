@@ -108,6 +108,28 @@ main{height:calc(100dvh - 48px);display:grid;grid-template-columns:58px 1fr 250p
    </div>
    <div class="row"><button id="stitchBtn">Generate stitch holes</button></div>
    <p class="help">Select a rectangle first. Holes are distributed evenly around its inset perimeter.</p>
+   <div class="divider"></div>
+<div class="panel-title">Stitch Fit</div>
+<p class="help">Calculate dimensions for perfectly even stitching around rounded corners.</p>
+
+<div class="fields">
+ <label class="field">Adjustment method
+  <select id="fitMode">
+   <option value="proportional">Preserve proportions</option>
+   <option value="width">Adjust width only</option>
+   <option value="height">Adjust height only</option>
+  </select>
+ </label>
+</div>
+
+<div id="fitResult" class="help">
+ Select a rounded rectangle and calculate its stitching fit.
+</div>
+
+<div class="row">
+ <button id="fitBtn">Calculate Stitch Fit</button>
+ <button id="fitApply" disabled>Apply adjustment</button>
+</div>
   </div>
 
   <div class="group">
@@ -234,13 +256,197 @@ $('undoBtn').onclick=undo;$('redoBtn').onclick=redo;
 $('clearBtn').onclick=()=>{if(!confirm('Delete all objects?'))return;save();objects=[];selected=-1;render()};
 $('addLayerBtn').onclick=()=>{save();layers.push({name:'Layer '+(layers.length+1),visible:true});activeLayer=layers.length-1;render()};
 $('stSpacing').onchange=()=>{$('customWrap').style.display=$('stSpacing').value==='custom'?'flex':'none'};
+function roundedPerimeter(w,h,r,d){
+ const iw=w-2*d,ih=h-2*d;
+ const ir=Math.max(0,r-d);
+ if(iw<=0||ih<=0||ir>Math.min(iw,ih)/2)return NaN;
+ return 2*(iw+ih)+(2*Math.PI-8)*ir;
+}
+
+let fitProposal=null;
+
+$('fitBtn').onclick=()=>{
+ if(selected<0||objects[selected].kind!=='rect'){
+  alert('Select a rectangle first.');
+  return;
+ }
+
+ const o=objects[selected];
+ const d=+$('stDistance').value;
+ const sp=$('stSpacing').value==='custom'?+$('customSpacing').value:+$('stSpacing').value;
+ const w=o.w,h=o.h,r=o.r||0;
+
+ if(!(d>=0)||!(sp>0)){
+  alert('Check the edge distance and stitch spacing.');
+  return;
+ }
+
+ const perimeter=roundedPerimeter(w,h,r,d);
+ if(!Number.isFinite(perimeter)){
+  alert('The inset is too large for this rectangle.');
+  return;
+ }
+
+ const mode=$('fitMode').value;
+ const counts=[Math.max(4,Math.floor(perimeter/sp)),Math.max(4,Math.ceil(perimeter/sp))];
+ let candidates=[];
+
+ for(const n of [...new Set(counts)]){
+  const target=n*sp;
+  let nw=w,nh=h,nr=r;
+
+  if(mode==='width'){
+   const ir=Math.max(0,r-d);
+   nw=target/2-(h-2*d)-(Math.PI-4)*ir+2*d;
+  }else if(mode==='height'){
+   const ir=Math.max(0,r-d);
+   nh=target/2-(w-2*d)-(Math.PI-4)*ir+2*d;
+  }else{
+   let lo=0.01,hi=10;
+   for(let j=0;j<70;j++){
+    const k=(lo+hi)/2;
+    const p=roundedPerimeter(w*k,h*k,r*k,d);
+    if(!Number.isFinite(p)||p<target)lo=k;
+    else hi=k;
+   }
+   const k=(lo+hi)/2;
+   nw=w*k;nh=h*k;nr=r*k;
+  }
+
+  if(nw>2*d&&nh>2*d&&nr>=0&&nr<=Math.min(nw,nh)/2){
+   const actual=roundedPerimeter(nw,nh,nr,d);
+   if(Math.abs(actual-target)<0.01){
+    candidates.push({nw,nh,nr,n,actual});
+   }
+  }
+ }
+
+ if(!candidates.length){
+  $('fitResult').textContent='No valid adjustment found. Try another adjustment method.';
+  $('fitApply').disabled=true;
+  fitProposal=null;
+  return;
+ }
+
+ candidates.sort((a,b)=>
+  Math.abs(a.nw-w)+Math.abs(a.nh-h)-Math.abs(b.nw-w)-Math.abs(b.nh-h)
+ );
+
+ const best=candidates[0];
+ fitProposal={...best,index:selected};
+
+ $('fitResult').innerHTML=
+  `<b>Original:</b> ${w.toFixed(2)} × ${h.toFixed(2)} mm<br>`+
+  `<b>Recommended:</b> ${best.nw.toFixed(2)} × ${best.nh.toFixed(2)} mm<br>`+
+  `<b>Width change:</b> ${(best.nw-w>=0?'+':'')+(best.nw-w).toFixed(2)} mm<br>`+
+  `<b>Height change:</b> ${(best.nh-h>=0?'+':'')+(best.nh-h).toFixed(2)} mm<br>`+
+  `<b>Radius:</b> ${best.nr.toFixed(2)} mm<br>`+
+  `<b>Holes:</b> ${best.n} · <b>Spacing:</b> ${sp} mm<br>`+
+  `<b>Stitch perimeter:</b> ${best.actual.toFixed(2)} mm`;
+
+ $('fitApply').disabled=false;
+};
+
+$('fitApply').onclick=()=>{
+ if(!fitProposal||fitProposal.index!==selected)return;
+ const o=objects[selected];
+ save();
+ o.w=fitProposal.nw;
+ o.h=fitProposal.nh;
+ o.r=fitProposal.nr;
+ fitProposal=null;
+ $('fitApply').disabled=true;
+ render();
+ $('fitResult').textContent='Adjustment applied. Generate stitch holes to use the new dimensions.';
+};
+ function roundedRectPoint(o,d,s){
+ const x=o.x+d,y=o.y+d;
+ const w=o.w-2*d,h=o.h-2*d;
+ const r=Math.max(0,(o.r||0)-d);
+ const straightW=w-2*r;
+ const straightH=h-2*r;
+ const arc=r*Math.PI/2;
+
+ const sections=[
+  {len:straightW,fn:t=>[x+r+t,y]},
+  {len:arc,fn:t=>{
+   let a=-Math.PI/2+t/r;
+   return [x+w-r+r*Math.cos(a),y+r+r*Math.sin(a)];
+  }},
+  {len:straightH,fn:t=>[x+w,y+r+t]},
+  {len:arc,fn:t=>{
+   let a=t/r;
+   return [x+w-r+r*Math.cos(a),y+h-r+r*Math.sin(a)];
+  }},
+  {len:straightW,fn:t=>[x+w-r-t,y+h]},
+  {len:arc,fn:t=>{
+   let a=Math.PI/2+t/r;
+   return [x+r+r*Math.cos(a),y+h-r+r*Math.sin(a)];
+  }},
+  {len:straightH,fn:t=>[x,y+h-r-t]},
+  {len:arc,fn:t=>{
+   let a=Math.PI+t/r;
+   return [x+r+r*Math.cos(a),y+r+r*Math.sin(a)];
+  }}
+ ];
+
+ let total=sections.reduce((sum,a)=>sum+a.len,0);
+ s=((s%total)+total)%total;
+
+ for(const section of sections){
+  if(s<=section.len){
+   if(section.len===0)return section.fn(0);
+   return section.fn(s);
+  }
+  s-=section.len;
+ }
+ return [x+r,y];
+}
+
 $('stitchBtn').onclick=()=>{
- if(selected<0||objects[selected].kind!=='rect'){alert('Select a rectangle first.');return}
- let o=objects[selected],d=+$('stDistance').value||4,sp=$('stSpacing').value==='custom'?+$('customSpacing').value:+$('stSpacing').value,rad=(+$('holeDia').value||1)/2;
- if(o.w<=2*d||o.h<=2*d){alert('The inset is too large for this rectangle.');return}
- save();let x=o.x+d,y=o.y+d,w=o.w-2*d,h=o.h-2*d,per=2*(w+h),n=Math.max(4,Math.round(per/sp)),step=per/n;
- for(let i=0;i<n;i++){let q=i*step,xx,yy;if(q<w){xx=x+q;yy=y}else if((q-=w)<h){xx=x+w;yy=y+q}else if((q-=h)<w){xx=x+w-q;yy=y+h}else{q-=w;xx=x;yy=y+h-q}objects.push({kind:'stitch',x:xx,y:yy,r:rad,layer:activeLayer})}
- selected=-1;render();
+ if(selected<0||objects[selected].kind!=='rect'){
+  alert('Select a rectangle first.');
+  return;
+ }
+
+ let o=objects[selected];
+ let d=+$('stDistance').value||4;
+ let sp=$('stSpacing').value==='custom'
+  ?+$('customSpacing').value
+  :+$('stSpacing').value;
+ let rad=(+$('holeDia').value||1)/2;
+
+ if(!(sp>0)||d<0||o.w<=2*d||o.h<=2*d){
+  alert('Check the stitching settings and rectangle dimensions.');
+  return;
+ }
+
+ let r=Math.max(0,(o.r||0)-d);
+ let w=o.w-2*d,h=o.h-2*d;
+
+ if(r>Math.min(w,h)/2){
+  alert('The corner radius is too large.');
+  return;
+ }
+
+ let perimeter=2*(w+h)+(2*Math.PI-8)*r;
+ let n=Math.max(4,Math.round(perimeter/sp));
+ let step=perimeter/n;
+
+ save();
+
+ for(let i=0;i<n;i++){
+  let [x,y]=roundedRectPoint(o,d,i*step);
+  objects.push({
+   kind:'stitch',
+   x,y,
+   r:rad,
+   layer:activeLayer
+  });
+ }
+
+ selected=-1;
+ render();
 };
 
 $('templateBtn').onclick=()=>{
