@@ -126,7 +126,7 @@ main{height:calc(100dvh - 48px);display:grid;grid-template-columns:58px 1fr 250p
 </div>
 
 <div class="row">
- <button id="fitBtn">Calculate Stitch Fit</button>
+ <button id="stitchFitBtn">Calculate Stitch Fit</button>
  <button id="fitApply" disabled>Apply adjustment</button>
 </div>
   </div>
@@ -264,7 +264,7 @@ function roundedPerimeter(w,h,r,d){
 
 let fitProposal=null;
 
-$('fitBtn').onclick=()=>{
+$('stitchFitBtn').onclick=()=>{
  if(selected<0||objects[selected].kind!=='rect'){
   alert('Select a rectangle first.');
   return;
