@@ -3,441 +3,386 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>LeatherCAD</title>
 <style>
+:root{--bg:#15191f;--panel:#202630;--panel2:#29323e;--line:#3a4654;--text:#edf1f5;--muted:#9ba8b5;--accent:#65b5ff;--orange:#e7a65a}
 *{box-sizing:border-box}
-body{margin:0;background:#202020;color:#eee;font-family:Arial,sans-serif}
-header{padding:14px;background:#292929;display:flex;justify-content:space-between}
-.tools{display:flex;gap:7px;padding:10px;background:#303030;overflow-x:auto}
-button{background:#444;color:white;border:1px solid #666;padding:12px;border-radius:6px;white-space:nowrap}
-button.active{background:#a76b3e}
-main{padding:10px}
-.workspace{height:52vh;min-height:300px;background:#eee;border-radius:8px;overflow:hidden}
-canvas{width:100%;height:100%;display:block;touch-action:none}
-.panel{background:#303030;padding:12px;margin-top:12px;border-radius:8px}
-.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-label{font-size:13px;color:#ccc}
-input{display:block;width:100%;padding:10px;margin-top:5px;font-size:16px;border-radius:5px;border:1px solid #666;background:#eee;color:#222}
-.panel button{margin-top:12px}
-.status{font-size:12px;color:#aaa;margin-top:10px}
+body{margin:0;background:var(--bg);color:var(--text);font:14px system-ui,Arial;overflow:hidden}
+header{height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;background:#101419;border-bottom:1px solid var(--line)}
+.brand{font-size:19px;font-weight:750;letter-spacing:.5px}.brand span{color:var(--accent)}
+.top-actions{display:flex;gap:6px;align-items:center}
+button,select,input{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:8px}
+button{cursor:pointer;touch-action:manipulation}
+button:active{filter:brightness(1.3)}
+button.active{background:#24537a;border-color:var(--accent)}
+button.danger{color:#ffaaa3}
+main{height:calc(100dvh - 48px);display:grid;grid-template-columns:58px 1fr 250px}
+.tools{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:5px;padding:8px 4px;overflow:auto}
+.tool{width:46px;height:42px;padding:4px;font-size:11px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
+.tool b{font-size:18px;font-weight:500}
+.workspace{min-width:0;min-height:0;position:relative;background:#11161c;overflow:hidden}
+#canvas{width:100%;height:100%;display:block;touch-action:none;user-select:none}
+.right{background:var(--panel);border-left:1px solid var(--line);overflow:auto;padding:10px}
+.panel-title{font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.7px;margin:8px 0}
+.group{border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:12px}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.field{display:flex;flex-direction:column;gap:3px;color:var(--muted);font-size:11px}
+.field input,.field select{width:100%;min-width:0}
+.full{grid-column:1/-1}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+.row button{flex:1}
+.layer{display:flex;align-items:center;gap:6px;margin:5px 0;padding:6px;background:var(--panel2);border-radius:5px}
+.layer input{width:auto}.layer span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.status{position:absolute;bottom:8px;left:8px;padding:5px 8px;border-radius:5px;background:#101820d9;color:#b8c5d1;font-size:11px;pointer-events:none}
+.help{color:var(--muted);font-size:11px;line-height:1.45}
+@media(max-width:700px){main{grid-template-columns:52px 1fr}.right{position:absolute;z-index:5;right:0;top:48px;bottom:0;width:245px;box-shadow:-8px 0 20px #0008;transform:translateX(100%);transition:transform .2s}.right.open{transform:translateX(0)}}
+@media(min-width:701px){.right{display:block}}
 </style>
 </head>
 <body>
-
 <header>
-<b>LeatherCAD</b>
-<span>Pattern Designer · mm</span>
+ <div class="brand">Leather<span>CAD</span></div>
+ <div class="top-actions">
+  <button id="undoBtn" title="Undo">↶</button>
+  <button id="redoBtn" title="Redo">↷</button>
+  <button id="fitBtn">Fit</button>
+  <button id="panelBtn">Properties ☰</button>
+ </div>
 </header>
-
-<div class="tools">
-<button class="active" data-tool="select">Select</button>
-<button data-tool="line">Line</button>
-<button data-tool="rect">Rectangle</button>
-<button data-tool="circle">Circle</button>
-<button id="delete">Delete</button>
-<button id="undo">Undo</button>
-<button id="clear">Clear</button>
-</div>
-
 <main>
-<div class="workspace">
-<canvas id="canvas"></canvas>
-</div>
+ <nav class="tools" id="tools">
+  <button class="tool active" data-tool="select"><b>↖</b>Select</button>
+  <button class="tool" data-tool="line"><b>╱</b>Line</button>
+  <button class="tool" data-tool="rect"><b>▱</b>Rect</button>
+  <button class="tool" data-tool="circle"><b>◯</b>Circle</button>
+  <button class="tool" data-tool="arc"><b>⌒</b>Arc</button>
+  <button class="tool" data-tool="stitch"><b>┄</b>Stitch</button>
+  <button class="tool" data-tool="fold"><b>┈</b>Fold</button>
+  <button class="tool" data-tool="skive"><b>╱</b>Skive</button>
+  <button class="tool" data-tool="cut"><b>✂</b>Cut line</button>
+  <button class="tool" data-tool="hole"><b>⊙</b>Hole</button>
+  <button class="tool" data-tool="pan"><b>✋</b>Pan</button>
+ </nav>
+ <section class="workspace">
+  <svg id="canvas" xmlns="http://www.w3.org/2000/svg">
+   <defs>
+    <pattern id="smallGrid" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M 5 0 L 0 0 0 5" fill="none" stroke="#28323d" stroke-width=".18"/></pattern>
+    <pattern id="grid" width="25" height="25" patternUnits="userSpaceOnUse"><rect width="25" height="25" fill="url(#smallGrid)"/><path d="M 25 0 L 0 0 0 25" fill="none" stroke="#40505e" stroke-width=".35"/></pattern>
+   </defs>
+   <rect id="gridbg" x="-10000" y="-10000" width="20000" height="20000" fill="url(#grid)"/>
+   <g id="drawing"></g>
+   <g id="overlay"></g>
+  </svg>
+  <div class="status" id="status">Ready · Units: mm · Zoom: 100%</div>
+ </section>
+ <aside class="right" id="rightPanel">
+  <div class="group">
+   <div class="panel-title">Selected object</div>
+   <div class="fields">
+    <label class="field">X (mm)<input id="px" type="number" step=".1"></label>
+    <label class="field">Y (mm)<input id="py" type="number" step=".1"></label>
+    <label class="field">Width (mm)<input id="pw" type="number" step=".1"></label>
+    <label class="field">Height (mm)<input id="ph" type="number" step=".1"></label>
+    <label class="field">Radius (mm)<input id="pr" type="number" step=".1"></label>
+    <label class="field">Stroke (mm)<input id="ps" type="number" step=".1" value=".35"></label>
+   </div>
+   <div class="row"><button id="applyBtn">Apply</button><button id="duplicateBtn">Duplicate</button><button id="deleteBtn" class="danger">Delete</button></div>
+  </div>
+  <div class="group">
+   <div class="panel-title">Create measured rectangle</div>
+   <div class="fields">
+    <label class="field">Width (mm)<input id="newW" type="number" value="100"></label>
+    <label class="field">Height (mm)<input id="newH" type="number" value="65"></label>
+    <label class="field">Corner radius<input id="newR" type="number" value="3"></label>
+   </div>
+   <div class="row"><button id="addRectBtn">Add rectangle</button></div>
+  </div>
+  <div class="group">
+   <div class="panel-title">Stitching</div>
+   <div class="fields">
+    <label class="field">Edge distance (mm)<input id="stDistance" type="number" value="4" step=".1"></label>
+    <label class="field">Hole spacing (mm)<select id="stSpacing"><option>3.38</option><option>3.85</option><option>4</option><option value="custom">Custom</option></select></label>
+    <label class="field" id="customWrap" style="display:none">Custom spacing<input id="customSpacing" type="number" value="3.5" step=".01"></label>
+    <label class="field">Hole diameter (mm)<input id="holeDia" type="number" value="1" step=".1"></label>
+   </div>
+   <div class="row"><button id="stitchBtn">Generate stitch holes</button></div>
+   <p class="help">Select a rectangle first. Holes are distributed evenly around its inset perimeter.</p>
+  </div>
 
-<div class="panel">
-<b>Object properties</b>
-<div class="fields" style="margin-top:12px">
-<label>X position (mm)
-<input id="posX" type="number" step="0.1">
-</label>
-<label>Y position (mm)
-<input id="posY" type="number" step="0.1">
-</label>
-<label>Width (mm)
-<input id="width" type="number" min="0.1" step="0.1">
-</label>
-<label>Height (mm)
-<input id="height" type="number" min="0.1" step="0.1">
-</label>
-<label>Corner radius (mm)
-<input id="radius" type="number" min="0" step="0.1">
-</label>
-</div>
-<button id="addRect">Add measured rectangle</button>
-<div class="status" id="status">Select a shape to edit its dimensions.</div>
-</div>
+  <div class="group">
+   <div class="panel-title">Layers</div>
+   <div id="layers"></div>
+   <div class="row"><button id="addLayerBtn">+ Layer</button></div>
+  </div>
+  <div class="group">
+   <div class="panel-title">Templates</div>
+   <select id="template" style="width:100%">
+    <option value="">Choose template…</option>
+    <option value="card">Simple cardholder</option>
+    <option value="bifold">Bifold wallet panels</option>
+    <option value="key">Key holder</option>
+    <option value="strap">Watch strap pieces</option>
+    <option value="bag">Crossbody bag panel</option>
+   </select>
+   <div class="row"><button id="templateBtn">Insert template</button></div>
+   <p class="help">Templates are starting shapes. Adjust their dimensions to suit your pattern.</p>
+  </div>
+  <div class="group">
+   <div class="panel-title">Export / print</div>
+   <div class="row"><button id="svgBtn">Export SVG</button><button id="pngBtn">Export PNG</button></div>
+   <div class="row"><button id="dxfBtn">Export DXF</button><button id="printBtn">Print / PDF</button></div>
+   <p class="help">For PDF, choose “Save as PDF” in the print dialog. Set scale to 100% and disable fit-to-page. Check the 100 mm calibration line before cutting.</p>
+  </div>
+  <div class="group">
+   <div class="panel-title">Workspace</div>
+   <div class="fields">
+    <label class="field">Grid (mm)<select id="gridSize"><option value="5">5</option><option value="10">10</option><option value="25" selected>25</option></select></label>
+    <label class="field">Zoom (%)<input id="zoomField" type="number" value="100"></label>
+   </div>
+   <div class="row"><button id="zoomIn">Zoom +</button><button id="zoomOut">Zoom −</button><button id="clearBtn" class="danger">Clear all</button></div>
+  </div>
+ </aside>
 </main>
-
 <script>
-const canvas=document.getElementById("canvas");
-const ctx=canvas.getContext("2d");
+(()=>{
+const svg=document.getElementById('canvas'),drawing=document.getElementById('drawing'),overlay=document.getElementById('overlay');
+const $=id=>document.getElementById(id);
+let objects=[],layers=[{name:'Layer 1',visible:true}],activeLayer=0,selected=-1,tool='select';
+let view={x:-180,y:-100,w:500,h:350},start=null,last=null,dragging=false,resizing=null,panStart=null;
+let undoStack=[],redoStack=[],pointers=new Map(),gesture=null;
+const NS='http://www.w3.org/2000/svg';
+function clone(v){return JSON.parse(JSON.stringify(v))}
+function save(){undoStack.push(JSON.stringify({objects,layers,activeLayer}));if(undoStack.length>60)undoStack.shift();redoStack=[]}
+function restore(s){let a=JSON.parse(s);objects=a.objects;layers=a.layers;activeLayer=a.activeLayer;selected=-1;render()}
+function undo(){if(!undoStack.length)return;redoStack.push(JSON.stringify({objects,layers,activeLayer}));restore(undoStack.pop())}
+function redo(){if(!redoStack.length)return;undoStack.push(JSON.stringify({objects,layers,activeLayer}));restore(redoStack.pop())}
+function make(tag,attrs,parent){let e=document.createElementNS(NS,tag);Object.entries(attrs||{}).forEach(([k,v])=>e.setAttribute(k,v));if(parent)parent.appendChild(e);return e}
+function point(e){let p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(svg.getScreenCTM().inverse())}
+function setView(){svg.setAttribute('viewBox',`${view.x} ${view.y} ${view.w} ${view.h}`);$('zoomField').value=Math.round(500/view.w*100);$('status').textContent=`${tool.toUpperCase()} · Zoom ${Math.round(500/view.w*100)}% · ${objects.length} objects`}
+function zoom(f,cx,cy){let wx=cx??view.x+view.w/2,wy=cy??view.y+view.h/2;let nw=Math.max(40,Math.min(2500,view.w/f)),nh=nw*view.h/view.w;view.x=wx-(wx-view.x)*nw/view.w;view.y=wy-(wy-view.y)*nh/view.h;view.w=nw;view.h=nh;setView();render()}
+function visible(o){return layers[o.layer]?.visible!==false}
+function shapeEl(o,parent,editing=false){
+ let el;
+ const common={fill:'none',stroke:o.kind==='stitch'?'#f0c36d':o.kind==='fold'?'#70b7ff':o.kind==='skive'?'#d18bff':o.kind==='cut'?'#ff8b79':'#e4e9ef','stroke-width':o.stroke||.35,'vector-effect':'non-scaling-stroke'};
+ if(o.kind==='rect')el=make('rect',{x:o.x,y:o.y,width:o.w,height:o.h,rx:o.r||0,...common},parent);
+ else if(o.kind==='circle')el=make('circle',{cx:o.x,cy:o.y,r:o.r,...common},parent);
+ else if(o.kind==='line'||o.kind==='fold'||o.kind==='skive'||o.kind==='cut')el=make('line',{x1:o.x,y1:o.y,x2:o.x2,y2:o.y2,...common,'stroke-dasharray':o.kind==='fold'?'3 2':o.kind==='skive'?'1 2':o.kind==='cut'?'5 2':''},parent);
+ else if(o.kind==='arc')el=make('path',{d:o.d,...common},parent);
+ else if(o.kind==='hole')el=make('circle',{cx:o.x,cy:o.y,r:o.r,...common},parent);
+ else if(o.kind==='stitch')el=make('circle',{cx:o.x,cy:o.y,r:o.r,...common},parent);
+ return el;
+}
+function render(){
+ drawing.innerHTML='';overlay.innerHTML='';
+ for(let i=0;i<objects.length;i++){let o=objects[i];if(!visible(o))continue;shapeEl(o,drawing);if(i===selected){let b=bounds(o);make('rect',{x:b.x,y:b.y,width:b.w,height:b.h,fill:'none',stroke:'#48b5ff','stroke-width':.55,'stroke-dasharray':'2 1','vector-effect':'non-scaling-stroke'},overlay);if(o.kind==='rect'){[[b.x,b.y],[b.x+b.w,b.y],[b.x+b.w,b.y+b.h],[b.x,b.y+b.h]].forEach(([x,y])=>make('rect',{x:x-2,y:y-2,width:4,height:4,fill:'#fff',stroke:'#168be0','stroke-width':.7},overlay))}}}
+ $('gridbg').setAttribute('fill','url(#grid)');setView();renderLayers();updateFields();
+}
+function bounds(o){if(o.kind==='rect')return{x:o.x,y:o.y,w:o.w,h:o.h};if(o.kind==='circle'||o.kind==='hole'||o.kind==='stitch')return{x:o.x-o.r,y:o.y-o.r,w:o.r*2,h:o.r*2};if(o.kind==='line'||o.kind==='fold'||o.kind==='skive'||o.kind==='cut')return{x:Math.min(o.x,o.x2),y:Math.min(o.y,o.y2),w:Math.abs(o.x2-o.x),h:Math.abs(o.y2-o.y)};return{x:o.x||0,y:o.y||0,w:o.w||10,h:o.h||10}}
+function updateFields(){let o=objects[selected];['px','py','pw','ph','pr','ps'].forEach(id=>$(id).value='');if(!o)return;let b=bounds(o);$('px').value=round(b.x);$('py').value=round(b.y);$('pw').value=round(b.w);$('ph').value=round(b.h);$('pr').value=o.r??'';$('ps').value=o.stroke??.35}
+function round(n){return Math.round(n*100)/100}
+function renderLayers(){let box=$('layers');box.innerHTML='';layers.forEach((l,i)=>{let d=document.createElement('div');d.className='layer';let c=document.createElement('input');c.type='checkbox';c.checked=l.visible;c.onchange=()=>{l.visible=c.checked;render()};let s=document.createElement('span');s.textContent=l.name;s.onclick=()=>{activeLayer=i;renderLayers()};let b=document.createElement('button');b.textContent=i===activeLayer?'●':'○';b.onclick=()=>{activeLayer=i;renderLayers()};d.append(c,s,b);box.append(d)})}
+function add(o){o.layer=activeLayer;objects.push(o);selected=objects.length-1;render()}
+function selectTool(t){tool=t;document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('active',b.dataset.tool===t));$('status').textContent=t.toUpperCase()}
+document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>selectTool(b.dataset.tool));
+function hit(p,o){let b=bounds(o),pad=4;return p.x>=b.x-pad&&p.x<=b.x+b.w+pad&&p.y>=b.y-pad&&p.y<=b.y+b.h+pad}
+function handleHit(p,o){if(o.kind!=='rect')return null;let b=bounds(o);let h=[[b.x,b.y,'nw'],[b.x+b.w,b.y,'ne'],[b.x+b.w,b.y+b.h,'se'],[b.x,b.y+b.h,'sw']];for(let [x,y,n] of h)if(Math.hypot(p.x-x,p.y-y)<5)return n;return null}
+</script>
 
-const zoom=2; // screen pixels per millimetre
-let objects=[];
-let selected=-1;
-let tool="select";
-let start=null;
-let dragging=false;
-let resizing=false;
-let handle="";
-let lastPoint=null;
-let history=[];
-
-const fields={
- x:document.getElementById("posX"),
- y:document.getElementById("posY"),
- w:document.getElementById("width"),
- h:document.getElementById("height"),
- r:document.getElementById("radius")
+function pointerDown(e){
+ pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(pointers.size===2){let a=[...pointers.values()];gesture={dist:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y),view:clone(view),mid:{x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2}};start=null;dragging=false;return}
+ if(pointers.size>1)return;
+ svg.setPointerCapture(e.pointerId);let p=point(e);start=p;last=p;
+ if(tool==='pan'){panStart={p,view:clone(view)};return}
+ if(tool==='select'){
+  selected=-1;for(let i=objects.length-1;i>=0;i--)if(visible(objects[i])&&hit(p,objects[i])){selected=i;break}
+  if(selected>=0){let h=handleHit(p,objects[selected]);if(h){save();resizing=h}else{save();dragging=true}}
+  render();
+ }
+}
+function pointerMove(e){
+ if(!pointers.has(e.pointerId))return;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(pointers.size===2&&gesture){let a=[...pointers.values()],d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y),f=d/gesture.dist;let mid=point({clientX:gesture.mid.x,clientY:gesture.mid.y});view.w=gesture.view.w/f;view.h=gesture.view.h/f;view.x=mid.x-(gesture.mid.x-svg.getBoundingClientRect().left)/svg.getBoundingClientRect().width*view.w;view.y=mid.y-(gesture.mid.y-svg.getBoundingClientRect().top)/svg.getBoundingClientRect().height*view.h;setView();render();return}
+ let p=point(e);if(!start)return;
+ if(tool==='pan'&&panStart){let r=svg.getBoundingClientRect();view.x=panStart.view.x-(e.clientX-panStart.p.x)/r.width*panStart.view.w;view.y=panStart.view.y-(e.clientY-panStart.p.y)/r.height*view.h;setView();render();return}
+ if(dragging&&selected>=0){let o=objects[selected],dx=p.x-last.x,dy=p.y-last.y;o.x+=dx;o.y+=dy;if(o.x2!==undefined){o.x2+=dx;o.y2+=dy}}
+ if(resizing&&selected>=0){let o=objects[selected],b=bounds(o),right=b.x+b.w,bottom=b.y+b.h;if(resizing.includes('e'))o.w=Math.max(1,p.x-o.x);if(resizing.includes('s'))o.h=Math.max(1,p.y-o.y);if(resizing.includes('w')){let nr=Math.min(right-1,p.x);o.w=right-nr;o.x=nr}if(resizing.includes('n')){let nb=Math.min(bottom-1,p.y);o.h=bottom-nb;o.y=nb}}
+ last=p;render();
+}
+function pointerUp(e){
+ pointers.delete(e.pointerId);if(pointers.size<2)gesture=null;
+ if(!start)return;let p=point(e);last=p;
+ if(!dragging&&!resizing&&tool!=='select'&&tool!=='pan'){
+  let dx=p.x-start.x,dy=p.y-start.y;
+  if(tool==='rect')add({kind:'rect',x:Math.min(start.x,p.x),y:Math.min(start.y,p.y),w:Math.max(1,Math.abs(dx)),h:Math.max(1,Math.abs(dy)),r:0});
+  if(tool==='line'||tool==='fold'||tool==='skive'||tool==='cut')add({kind:tool,x:start.x,y:start.y,x2:p.x,y2:p.y});
+  if(tool==='circle')add({kind:'circle',x:start.x,y:start.y,r:Math.max(1,Math.hypot(dx,dy))});
+  if(tool==='hole')add({kind:'hole',x:start.x,y:start.y,r:Math.max(1,Math.hypot(dx,dy))});
+  if(tool==='arc'){let r=Math.max(1,Math.hypot(dx,dy)/2),cx=(start.x+p.x)/2,cy=(start.y+p.y)/2;let d=`M ${start.x} ${start.y} A ${r} ${r} 0 0 1 ${p.x} ${p.y}`;add({kind:'arc',x:Math.min(start.x,p.x),y:Math.min(start.y,p.y),w:Math.abs(dx),h:Math.abs(dy),d})}
+  if(tool==='stitch'){add({kind:'stitch',x:p.x,y:p.y,r:1})}
+ }
+ start=null;dragging=false;resizing=null;panStart=null;render();
+}
+svg.addEventListener('pointerdown',pointerDown);svg.addEventListener('pointermove',pointerMove);svg.addEventListener('pointerup',pointerUp);svg.addEventListener('pointercancel',pointerUp);
+function applyFields(){if(selected<0)return;let o=objects[selected];save();let x=+$('px').value||0,y=+$('py').value||0,w=+$('pw').value||1,h=+$('ph').value||1;o.x=x;o.y=y;if(o.kind==='rect'){o.w=w;o.h=h;o.r=+$('pr').value||0}else if(o.kind==='circle'||o.kind==='hole'||o.kind==='stitch')o.r=+$('pr').value||o.r;else if(o.x2!==undefined){o.x2=x+w;o.y2=y+h}o.stroke=+$('ps').value||.35;render()}
+$('applyBtn').onclick=applyFields;
+$('addRectBtn').onclick=()=>{save();add({kind:'rect',x:20,y:20,w:+$('newW').value||100,h:+$('newH').value||65,r:+$('newR').value||0});};
+$('deleteBtn').onclick=()=>{if(selected<0)return;save();objects.splice(selected,1);selected=-1;render()};
+$('duplicateBtn').onclick=()=>{if(selected<0)return;save();let o=clone(objects[selected]);o.x+=8;o.y+=8;if(o.x2!==undefined){o.x2+=8;o.y2+=8}objects.push(o);selected=objects.length-1;render()};
+$('undoBtn').onclick=undo;$('redoBtn').onclick=redo;
+$('clearBtn').onclick=()=>{if(!confirm('Delete all objects?'))return;save();objects=[];selected=-1;render()};
+$('addLayerBtn').onclick=()=>{save();layers.push({name:'Layer '+(layers.length+1),visible:true});activeLayer=layers.length-1;render()};
+$('stSpacing').onchange=()=>{$('customWrap').style.display=$('stSpacing').value==='custom'?'flex':'none'};
+$('stitchBtn').onclick=()=>{
+ if(selected<0||objects[selected].kind!=='rect'){alert('Select a rectangle first.');return}
+ let o=objects[selected],d=+$('stDistance').value||4,sp=$('stSpacing').value==='custom'?+$('customSpacing').value:+$('stSpacing').value,rad=(+$('holeDia').value||1)/2;
+ if(o.w<=2*d||o.h<=2*d){alert('The inset is too large for this rectangle.');return}
+ save();let x=o.x+d,y=o.y+d,w=o.w-2*d,h=o.h-2*d,per=2*(w+h),n=Math.max(4,Math.round(per/sp)),step=per/n;
+ for(let i=0;i<n;i++){let q=i*step,xx,yy;if(q<w){xx=x+q;yy=y}else if((q-=w)<h){xx=x+w;yy=y+q}else if((q-=h)<w){xx=x+w-q;yy=y+h}else{q-=w;xx=x;yy=y+h-q}objects.push({kind:'stitch',x:xx,y:yy,r:rad,layer:activeLayer})}
+ selected=-1;render();
 };
 
-function saveHistory(){
- history.push(JSON.stringify(objects));
- if(history.length>50)history.shift();
-}
+$('templateBtn').onclick=()=>{
+ let t=$('template').value;if(!t)return;save();let base=objects.length;
+ const rect=(x,y,w,h,r=2)=>objects.push({kind:'rect',x,y,w,h,r,layer:activeLayer});
+ if(t==='card'){rect(20,20,95,65,4);rect(20,20,95,38,4);rect(20,20,95,12,3)}
+ if(t==='bifold'){rect(20,20,110,95,4);rect(145,20,110,95,4);rect(20,125,110,45,3);rect(145,125,110,45,3)}
+ if(t==='key'){rect(20,20,105,38,5);objects.push({kind:'hole',x:32,y:39,r:3,layer:activeLayer})}
+ if(t==='strap'){rect(20,20,120,20,10);rect(20,55,90,20,10);for(let i=0;i<6;i++)objects.push({kind:'hole',x:95+i*7,y:65,r:1.5,layer:activeLayer})}
+ if(t==='bag'){rect(20,20,220,170,8);rect(35,35,190,140,5)}
+ selected=base;render();
+};
+$('zoomIn').onclick=()=>zoom(1.25);
+$('zoomOut').onclick=()=>zoom(.8);
+$('zoomField').onchange=()=>{
+ let z=Math.max(20,Math.min(500,+$('zoomField').value||100));
+ zoom(z/(500/view.w*100));
+};
+$('fitBtn').onclick=()=>{
+ if(!objects.length){view={x:-180,y:-100,w:500,h:350}}
+ else{
+  let bs=objects.map(bounds);
+  let x=Math.min(...bs.map(b=>b.x));
+  let y=Math.min(...bs.map(b=>b.y));
+  let r=Math.max(...bs.map(b=>b.x+b.w));
+  let bt=Math.max(...bs.map(b=>b.y+b.h));
+  let pad=25;
+  view={x:x-pad,y:y-pad,w:Math.max(100,r-x+pad*2),h:Math.max(70,bt-y+pad*2)};
+  let ar=svg.clientWidth/svg.clientHeight;
+  if(view.w/view.h<ar)view.w=view.h*ar;
+  else view.h=view.w/ar;
+ }
+ setView();render();
+};
+$('gridSize').onchange=()=>{
+ let n=+$('gridSize').value;
+ document.querySelector('#smallGrid').setAttribute('width',n);
+ document.querySelector('#smallGrid').setAttribute('height',n);
+ document.querySelector('#grid').setAttribute('width',n*5);
+ document.querySelector('#grid').setAttribute('height',n*5);
+ render();
+};
+$('panelBtn').onclick=()=>$('rightPanel').classList.toggle('open');
 
-function point(e){
- const r=canvas.getBoundingClientRect();
- return {
-  x:(e.clientX-r.left)/zoom,
-  y:(e.clientY-r.top)/zoom
+function svgText(){
+ let s=svg.cloneNode(true);
+ s.setAttribute('xmlns',NS);
+ s.setAttribute('viewBox','-10 -10 320 220');
+ s.querySelector('#overlay')?.remove();
+ s.querySelector('#gridbg')?.remove();
+ s.setAttribute('width','320mm');
+ s.setAttribute('height','220mm');
+ return new XMLSerializer().serializeToString(s);
+}
+function download(data,name,type){
+ let blob=new Blob([data],{type});
+ let url=URL.createObjectURL(blob);
+ let a=document.createElement('a');
+ a.href=url;a.download=name;a.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+$('svgBtn').onclick=()=>download(svgText(),'leathercad-pattern.svg','image/svg+xml');
+
+$('pngBtn').onclick=()=>{
+ let s=svgText();
+ let url=URL.createObjectURL(new Blob([s],{type:'image/svg+xml'}));
+ let im=new Image();
+ im.onload=()=>{
+  let c=document.createElement('canvas');
+  c.width=2400;c.height=1600;
+  c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+  c.toBlob(b=>{
+   let u=URL.createObjectURL(b);
+   let a=document.createElement('a');
+   a.href=u;a.download='leathercad-pattern.png';a.click();
+   URL.revokeObjectURL(u);
+  },'image/png');
+  URL.revokeObjectURL(url);
  };
-}
+ im.src=url;
+};
 
-function draw(){
- const dpr=window.devicePixelRatio||1;
- const w=canvas.clientWidth;
- const h=canvas.clientHeight;
-
- ctx.setTransform(dpr,0,0,dpr,0,0);
- ctx.clearRect(0,0,w,h);
- ctx.fillStyle="#eee";
- ctx.fillRect(0,0,w,h);
-
- ctx.setTransform(dpr*zoom,0,0,dpr*zoom,0,0);
-
- ctx.strokeStyle="#d7d7d7";
- ctx.lineWidth=0.5/zoom;
-
- for(let x=0;x<w/zoom;x+=5){
-  ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h/zoom);ctx.stroke();
- }
- for(let y=0;y<h/zoom;y+=5){
-  ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w/zoom,y);ctx.stroke();
- }
-
- objects.forEach((o,i)=>{
-  ctx.beginPath();
-  ctx.strokeStyle="#a76b3e";
-  ctx.lineWidth=1.2/zoom;
-
-  if(o.type==="rect"){
-   const radius=Math.min(o.r,o.w/2,o.h/2);
-   ctx.roundRect(o.x,o.y,o.w,o.h,radius);
-  }
-
-  if(o.type==="circle"){
-   ctx.arc(o.x,o.y,o.r,0,Math.PI*2);
-  }
-
-  if(o.type==="line"){
-   ctx.moveTo(o.x,o.y);
-   ctx.lineTo(o.x2,o.y2);
-  }
-
-  ctx.stroke();
-
-  if(i===selected && o.type==="rect"){
-   ctx.strokeStyle="#1479e8";
-   ctx.lineWidth=1/zoom;
-   ctx.setLineDash([3/zoom,2/zoom]);
-   ctx.strokeRect(o.x,o.y,o.w,o.h);
-   ctx.setLineDash([]);
-
-   const corners=[
-    [o.x,o.y],[o.x+o.w,o.y],
-    [o.x,o.y+o.h],[o.x+o.w,o.y+o.h]
-   ];
-
-   corners.forEach(([x,y])=>{
-    ctx.fillStyle="#fff";
-    ctx.strokeStyle="#1479e8";
-    ctx.lineWidth=1/zoom;
-    ctx.fillRect(x-3/zoom,y-3/zoom,6/zoom,6/zoom);
-    ctx.strokeRect(x-3/zoom,y-3/zoom,6/zoom,6/zoom);
-   });
+$('dxfBtn').onclick=()=>{
+ let out=['0','SECTION','2','ENTITIES'];
+ objects.filter(visible).forEach(o=>{
+  if(o.kind==='rect'){
+   let pts=[[o.x,o.y],[o.x+o.w,o.y],[o.x+o.w,o.y+o.h],[o.x,o.y+o.h]];
+   for(let i=0;i<4;i++){
+    let a=pts[i],b=pts[(i+1)%4];
+    out.push('0','LINE','8',layers[o.layer]?.name||'0',
+    '10',a[0],'20',-a[1],'30','0',
+    '11',b[0],'21',-b[1],'31','0');
+   }
+  }else if(['line','fold','skive','cut'].includes(o.kind)){
+   out.push('0','LINE','8',layers[o.layer]?.name||'0',
+   '10',o.x,'20',-o.y,'30','0',
+   '11',o.x2,'21',-o.y2,'31','0');
+  }else if(['circle','hole','stitch'].includes(o.kind)){
+   out.push('0','CIRCLE','8',layers[o.layer]?.name||'0',
+   '10',o.x,'20',-o.y,'30','0','40',o.r);
   }
  });
-}
-
-function resizeCanvas(){
- const r=canvas.getBoundingClientRect();
- canvas.width=Math.round(r.width*devicePixelRatio);
- canvas.height=Math.round(r.height*devicePixelRatio);
- draw();
-}
-
-function hit(p,o){
- if(o.type==="rect"){
-  return p.x>=o.x-2 && p.x<=o.x+o.w+2 &&
-         p.y>=o.y-2 && p.y<=o.y+o.h+2;
- }
- if(o.type==="circle"){
-  return Math.abs(Math.hypot(p.x-o.x,p.y-o.y)-o.r)<5;
- }
- if(o.type==="line"){
-  const dx=o.x2-o.x,dy=o.y2-o.y;
-  const t=Math.max(0,Math.min(1,
-   ((p.x-o.x)*dx+(p.y-o.y)*dy)/(dx*dx+dy*dy||1)
-  ));
-  return Math.hypot(p.x-o.x-t*dx,p.y-o.y-t*dy)<5;
- }
- return false;
-}
-
-function findHandle(p,o){
- const corners={
-  tl:[o.x,o.y],
-  tr:[o.x+o.w,o.y],
-  bl:[o.x,o.y+o.h],
-  br:[o.x+o.w,o.y+o.h]
- };
- for(const name in corners){
-  const [x,y]=corners[name];
-  if(Math.hypot(p.x-x,p.y-y)<7)return name;
- }
- return "";
-}
-
-function updateFields(){
- const o=objects[selected];
- const enabled=o && o.type==="rect";
-
- Object.values(fields).forEach(f=>f.disabled=!enabled);
-
- if(enabled){
-  fields.x.value=o.x.toFixed(1);
-  fields.y.value=o.y.toFixed(1);
-  fields.w.value=o.w.toFixed(1);
-  fields.h.value=o.h.toFixed(1);
-  fields.r.value=o.r.toFixed(1);
-  document.getElementById("status").textContent=
-   "Rectangle selected. Drag a blue corner to resize.";
- }else{
-  document.getElementById("status").textContent=
-   selected>=0?"Object selected. Rectangle properties unavailable.":"Select a rectangle to edit its dimensions.";
- }
-}
-
-function applyFields(){
- if(selected<0)return;
- const o=objects[selected];
- if(o.type!=="rect")return;
-
- const values={
-  x:+fields.x.value,
-  y:+fields.y.value,
-  w:+fields.w.value,
-  h:+fields.h.value,
-  r:+fields.r.value
- };
-
- if(!Object.values(values).every(Number.isFinite))return;
- if(values.w<=0||values.h<=0||values.r<0)return;
-
- o.x=values.x;
- o.y=values.y;
- o.w=values.w;
- o.h=values.h;
- o.r=Math.min(values.r,values.w/2,values.h/2);
- draw();
-}
-
-Object.values(fields).forEach(f=>{
- f.addEventListener("change",()=>{
-  saveHistory();
-  applyFields();
-  updateFields();
- });
-});
-
-document.querySelectorAll("[data-tool]").forEach(b=>{
- b.onclick=()=>{
-  tool=b.dataset.tool;
-  document.querySelectorAll("[data-tool]").forEach(x=>x.classList.remove("active"));
-  b.classList.add("active");
-  start=null;
-  dragging=false;
-  resizing=false;
- };
-});
-
-canvas.addEventListener("pointerdown",e=>{
- const p=point(e);
- lastPoint=p;
-
- if(tool==="select"){
-  if(selected>=0 && objects[selected].type==="rect"){
-   handle=findHandle(p,objects[selected]);
-   if(handle){
-    saveHistory();
-    resizing=true;
-    canvas.setPointerCapture(e.pointerId);
-    return;
-   }
-  }
-
-  selected=-1;
-  for(let i=objects.length-1;i>=0;i--){
-   if(hit(p,objects[i])){
-    selected=i;
-    break;
-   }
-  }
-
-  if(selected>=0){
-   const o=objects[selected];
-   saveHistory();
-   dragging=true;
-  }
-  updateFields();
- }else{
-  start=p;
- }
-
- canvas.setPointerCapture(e.pointerId);
- draw();
-});
-
-canvas.addEventListener("pointermove",e=>{
- const p=point(e);
-
- if(dragging && selected>=0){
-  const o=objects[selected];
-  const dx=p.x-lastPoint.x;
-  const dy=p.y-lastPoint.y;
-  o.x+=dx;o.y+=dy;
-  if(o.type==="line"){o.x2+=dx;o.y2+=dy}
-  lastPoint=p;
-  updateFields();
-  draw();
-  return;
- }
-
- if(resizing && selected>=0){
-  const o=objects[selected];
-  const right=o.x+o.w;
-  const bottom=o.y+o.h;
-
-  if(handle==="br"){
-   o.w=Math.max(1,p.x-o.x);
-   o.h=Math.max(1,p.y-o.y);
-  }
-  if(handle==="tr"){
-   o.w=Math.max(1,p.x-o.x);
-   o.y=Math.min(p.y,bottom-1);
-   o.h=bottom-o.y;
-  }
-  if(handle==="bl"){
-   o.x=Math.min(p.x,right-1);
-   o.w=right-o.x;
-   o.h=Math.max(1,p.y-o.y);
-  }
-  if(handle==="tl"){
-   o.x=Math.min(p.x,right-1);
-   o.y=Math.min(p.y,bottom-1);
-   o.w=right-o.x;
-   o.h=bottom-o.y;
-  }
-
-  o.r=Math.min(o.r,o.w/2,o.h/2);
-  updateFields();
-  draw();
- }
-});
-
-function finish(){
- dragging=false;
- resizing=false;
- handle="";
- if(start){
-  const p=lastPoint;
-  if(p){
-   if(tool==="rect"){
-    const x=Math.min(start.x,p.x);
-    const y=Math.min(start.y,p.y);
-    const w=Math.abs(p.x-start.x);
-    const h=Math.abs(p.y-start.y);
-    if(w>1&&h>1){
-     saveHistory();
-     objects.push({type:"rect",x,y,w,h,r:2.5});
-     selected=objects.length-1;
-    }
-   }
-   if(tool==="line"){
-    saveHistory();
-    objects.push({type:"line",x:start.x,y:start.y,x2:p.x,y2:p.y});
-    selected=objects.length-1;
-   }
-   if(tool==="circle"){
-    saveHistory();
-    objects.push({type:"circle",x:start.x,y:start.y,r:Math.hypot(p.x-start.x,p.y-start.y)});
-    selected=objects.length-1;
-   }
-  }
-  start=null;
- }
- updateFields();
- draw();
-}
-
-canvas.addEventListener("pointerup",e=>{
- lastPoint=point(e);
- finish();
-});
-canvas.addEventListener("pointercancel",()=>{
- finish();
-});
-
-document.getElementById("addRect").onclick=()=>{
- const w=100,h=65,r=5;
- saveHistory();
- objects.push({type:"rect",x:20,y:20,w,h,r});
- selected=objects.length-1;
- updateFields();
- draw();
+ out.push('0','ENDSEC','0','EOF');
+ download(out.join('\n'),'leathercad-pattern.dxf','application/dxf');
 };
 
-document.getElementById("delete").onclick=()=>{
- if(selected<0)return;
- saveHistory();
- objects.splice(selected,1);
- selected=-1;
- updateFields();
- draw();
+$('printBtn').onclick=()=>{
+ let s=svgText();
+ let w=window.open('','_blank');
+ if(!w){alert('Allow pop-ups to print.');return}
+ w.document.write(`
+ <html><head><title>LeatherCAD print</title>
+ <style>
+ @page{size:A4;margin:10mm}
+ body{margin:0}
+ svg{width:190mm;height:auto;display:block}
+ </style></head><body>
+ ${s}
+ <svg width="110mm" height="12mm" viewBox="0 0 110 12">
+ <line x1="5" y1="5" x2="105" y2="5" stroke="black" stroke-width=".3"/>
+ <line x1="5" y1="2" x2="5" y2="8" stroke="black"/>
+ <line x1="105" y1="2" x2="105" y2="8" stroke="black"/>
+ <text x="55" y="11" text-anchor="middle" font-size="3">100 mm calibration line</text>
+ </svg>
+ <script>window.onload=()=>window.print()<\/script>
+ </body></html>`);
+ w.document.close();
 };
 
-document.getElementById("undo").onclick=()=>{
- if(history.length){
-  objects=JSON.parse(history.pop());
-  selected=-1;
-  updateFields();
-  draw();
- }
-};
+window.addEventListener('keydown',e=>{
+ if(e.target.matches('input,select,textarea'))return;
+ if(e.key==='Delete'||e.key==='Backspace')$('deleteBtn').click();
+ if(e.ctrlKey&&e.key==='z')undo();
+ if(e.ctrlKey&&e.key==='y')redo();
+ if(e.key==='Escape'){selected=-1;render()}
+});
 
-document.getElementById("clear").onclick=()=>{
- if(!objects.length)return;
- saveHistory();
- objects=[];
- selected=-1;
- updateFields();
- draw();
-};
-
-window.addEventListener("resize",resizeCanvas);
-resizeCanvas();
+let ro=new ResizeObserver(()=>render());
+ro.observe(svg.parentElement);
+setView();
+render();
+})();
 </script>
 </body>
 </html>
