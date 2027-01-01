@@ -161,8 +161,12 @@ main{height:calc(100dvh - 48px);display:grid;grid-template-columns:58px 1fr 250p
     <label class="field">Grid (mm)<select id="gridSize"><option value="5">5</option><option value="10">10</option><option value="25" selected>25</option></select></label>
     <label class="field">Zoom (%)<input id="zoomField" type="number" value="100"></label>
    </div>
-   <div class="row"><button id="zoomIn">Zoom +</button><button id="zoomOut">Zoom −</button><button id="clearBtn" class="danger">Clear all</button></div>
-  </div>
+   <div class="row">
+ <button id="zoomIn">Zoom +</button>
+ <button id="zoomOut">Zoom −</button>
+ <button id="fitBtn">Fit</button>
+ <button id="clearBtn" class="danger">Clear all</button>
+   </div>
  </aside>
 </main>
 <script>
